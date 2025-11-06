@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ithaca Public Smart Transit Optimization</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1 class="title">ITHACA PUBLIC SMART TRANSIT OPTIMIZATION</h1>
+        </header>
+
+        <!-- Interactive Map Section -->
+        <section class="map-section">
+            <div class="map-container">
+                <h3>TCAT Service Routes Map</h3>
+                <div id="map"></div>
+            </div>
+        </section>
+
+        <!-- Three Column Panels -->
+        <section class="panels-section">
+            <!-- Panel 1: Trip Planning & Personal Trips -->
+            <div class="panel panel-1">
+                <!-- Trip Planning Section -->
+                <div class="trip-planning">
+                    <h3>Trip Planning</h3>
+                    <form id="tripForm" class="trip-form">
+                        <div class="form-group">
+                            <label for="origin">Origin</label>
+                            <input type="text" id="origin" name="origin" placeholder="Enter origin address or location" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="destination">Destination</label>
+                            <input type="text" id="destination" name="destination" placeholder="Enter destination address or location" required>
+                        </div>
+                        <button type="submit" class="btn-primary">Find Routes</button>
+                    </form>
+                    <div id="routeResults" class="route-results"></div>
+                </div>
+
+                <!-- Personal Trips Section -->
+                <div class="personal-trips">
+                    <h3>My Trips</h3>
+                    <div id="personalTrips" class="trips-list">
+                        <div class="trip-item">
+                            <div class="trip-header">
+                                <span class="trip-route">Route 10</span>
+                                <span class="trip-status status-on-time">On Time</span>
+                            </div>
+                            <div class="trip-details">
+                                <p><strong>From:</strong> Downtown Terminal</p>
+                                <p><strong>To:</strong> Cornell Campus</p>
+                                <p><strong>Departure:</strong> 8:30 AM</p>
+                                <p><strong>ETA:</strong> 8:45 AM</p>
+                            </div>
+                            <div class="trip-alerts">
+                                <span class="alert-weather">⚠️ Weather Alert: Light snow expected</span>
+                            </div>
+                        </div>
+                        <div class="trip-item">
+                            <div class="trip-header">
+                                <span class="trip-route">Route 13</span>
+                                <span class="trip-status status-delayed">Delayed 5 min</span>
+                            </div>
+                            <div class="trip-details">
+                                <p><strong>From:</strong> Cornell Campus</p>
+                                <p><strong>To:</strong> Collegetown</p>
+                                <p><strong>Departure:</strong> 2:15 PM</p>
+                                <p><strong>ETA:</strong> 2:35 PM</p>
+                            </div>
+                            <div class="trip-alerts">
+                                <span class="alert-delay">⚠️ Delay due to traffic congestion</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 2: Weather Information -->
+            <div class="panel panel-2">
+                <h3>Weather Information</h3>
+                <div class="weather-content">
+                    <div class="weather-current">
+                        <div class="weather-icon">🌤️</div>
+                        <div class="weather-main">
+                            <div class="weather-temp">32°F</div>
+                            <div class="weather-desc">Partly Cloudy</div>
+                            <div class="weather-location">Ithaca, NY</div>
+                        </div>
+                    </div>
+                    <div class="weather-details">
+                        <div class="weather-detail-item">
+                            <span class="detail-label">Feels Like</span>
+                            <span class="detail-value">28°F</span>
+                        </div>
+                        <div class="weather-detail-item">
+                            <span class="detail-label">Humidity</span>
+                            <span class="detail-value">65%</span>
+                        </div>
+                        <div class="weather-detail-item">
+                            <span class="detail-label">Wind Speed</span>
+                            <span class="detail-value">12 mph</span>
+                        </div>
+                    </div>
+                    <div class="weather-alerts">
+                        <div class="weather-alert warning">
+                            <strong>⚠️ Weather Advisory</strong>
+                            <p>Light snow expected this evening. Possible delays on routes 10, 11, and 13.</p>
+                        </div>
+                    </div>
+                    <div class="weather-forecast">
+                        <h4>3-Day Forecast</h4>
+                        <div class="forecast-items">
+                            <div class="forecast-item">
+                                <div class="forecast-day">Today</div>
+                                <div class="forecast-icon">🌤️</div>
+                                <div class="forecast-temp">32° / 25°</div>
+                            </div>
+                            <div class="forecast-item">
+                                <div class="forecast-day">Tomorrow</div>
+                                <div class="forecast-icon">❄️</div>
+                                <div class="forecast-temp">28° / 20°</div>
+                            </div>
+                            <div class="forecast-item">
+                                <div class="forecast-day">Day 3</div>
+                                <div class="forecast-icon">☁️</div>
+                                <div class="forecast-temp">30° / 22°</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 3: Bus Information -->
+            <div class="panel panel-3">
+                <h3>Real-Time Bus Information</h3>
+                <div class="bus-info-content">
+                    <div class="bus-routes-list">
+                        <div class="bus-route-item">
+                            <div class="route-header">
+                                <span class="route-number">Route 10</span>
+                                <span class="route-status status-active">Active</span>
+                            </div>
+                            <div class="route-info">
+                                <p><strong>Direction:</strong> Downtown ↔ Cornell Campus</p>
+                                <p><strong>Frequency:</strong> Every 15 minutes</p>
+                                <p><strong>Buses in Service:</strong> 4</p>
+                                <p><strong>Average Occupancy:</strong> 65%</p>
+                            </div>
+                            <div class="route-buses">
+                                <span class="bus-badge">Bus #101</span>
+                                <span class="bus-badge">Bus #102</span>
+                                <span class="bus-badge">Bus #103</span>
+                                <span class="bus-badge">Bus #104</span>
+                            </div>
+                        </div>
+                        <div class="bus-route-item">
+                            <div class="route-header">
+                                <span class="route-number">Route 11</span>
+                                <span class="route-status status-active">Active</span>
+                            </div>
+                            <div class="route-info">
+                                <p><strong>Direction:</strong> Collegetown ↔ Downtown</p>
+                                <p><strong>Frequency:</strong> Every 20 minutes</p>
+                                <p><strong>Buses in Service:</strong> 3</p>
+                                <p><strong>Average Occupancy:</strong> 45%</p>
+                            </div>
+                            <div class="route-buses">
+                                <span class="bus-badge">Bus #201</span>
+                                <span class="bus-badge">Bus #202</span>
+                                <span class="bus-badge">Bus #203</span>
+                            </div>
+                        </div>
+                        <div class="bus-route-item">
+                            <div class="route-header">
+                                <span class="route-number">Route 13</span>
+                                <span class="route-status status-active">Active</span>
+                            </div>
+                            <div class="route-info">
+                                <p><strong>Direction:</strong> Cornell Campus ↔ Lansing</p>
+                                <p><strong>Frequency:</strong> Every 30 minutes</p>
+                                <p><strong>Buses in Service:</strong> 2</p>
+                                <p><strong>Average Occupancy:</strong> 80%</p>
+                            </div>
+                            <div class="route-buses">
+                                <span class="bus-badge">Bus #301</span>
+                                <span class="bus-badge">Bus #302</span>
+                            </div>
+                        </div>
+                        <div class="bus-route-item">
+                            <div class="route-header">
+                                <span class="route-number">Route 15</span>
+                                <span class="route-status status-delayed">Delayed</span>
+                            </div>
+                            <div class="route-info">
+                                <p><strong>Direction:</strong> Varna ↔ Ithaca</p>
+                                <p><strong>Frequency:</strong> Every 25 minutes</p>
+                                <p><strong>Buses in Service:</strong> 2</p>
+                                <p><strong>Average Occupancy:</strong> 30%</p>
+                            </div>
+                            <div class="route-buses">
+                                <span class="bus-badge">Bus #401</span>
+                                <span class="bus-badge">Bus #402</span>
+                            </div>
+                            <div class="route-alert">
+                                <span class="alert-delay">⚠️ Route experiencing delays due to weather</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Feedback Section -->
+        <section class="feedback-section">
+            <h2>Feedback</h2>
+            <form id="feedbackForm" class="feedback-form">
+                <div class="feedback-question">
+                    <label>Have you departed?</label>
+                    <div class="radio-group">
+                        <label class="radio-label">
+                            <input type="radio" name="departed" value="yes" required>
+                            <span>Yes</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="departed" value="no" required>
+                            <span>No</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="feedback-question">
+                    <label>Did the bus arrive on time?</label>
+                    <div class="radio-group">
+                        <label class="radio-label">
+                            <input type="radio" name="onTime" value="yes" required>
+                            <span>Yes</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="onTime" value="no" required>
+                            <span>No</span>
+                        </label>
+                    </div>
+                </div>
+                <button type="submit" class="btn-submit">Submit Feedback</button>
+            </form>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Ithaca Public Smart Transit Optimization Project</p>
+        </footer>
+    </div>
+
+    <!-- JavaScript for Map and API -->
+    <script src="app.js"></script>
+</body>
+</html>

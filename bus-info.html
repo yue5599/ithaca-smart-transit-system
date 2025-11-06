@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bus Information - TCAT</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="title">Bus Route Information</h1>
+        </header>
+        
+        <div class="bus-info-page">
+            <div id="routeDetails" class="route-details-content">
+                <h2 id="routeTitle">Route Information</h2>
+                <div id="routeInfo"></div>
+                <button onclick="window.location.href='index.html'" class="btn-back">Back to Main Page</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Get route parameters from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const routeId = urlParams.get('routeId');
+        const origin = urlParams.get('origin');
+        const destination = urlParams.get('destination');
+        
+        // Display route information
+        if (routeId) {
+            document.getElementById('routeTitle').textContent = `Route ${routeId} Details`;
+            document.getElementById('routeInfo').innerHTML = `
+                <div class="route-info-card">
+                    <h3>Trip Information</h3>
+                    <p><strong>Origin:</strong> ${decodeURIComponent(origin || 'Not specified')}</p>
+                    <p><strong>Destination:</strong> ${decodeURIComponent(destination || 'Not specified')}</p>
+                    <p><strong>Route:</strong> ${routeId}</p>
+                    <p><strong>Estimated Duration:</strong> 15-20 minutes</p>
+                    <p><strong>Next Bus Arrival:</strong> 8 minutes</p>
+                    <p><strong>Crowding Level:</strong> Moderate</p>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
+
