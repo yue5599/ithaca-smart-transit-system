@@ -54,36 +54,7 @@
                 <div class="personal-trips">
                     <h3>My Trips</h3>
                     <div id="personalTrips" class="trips-list">
-                        <div class="trip-item">
-                            <div class="trip-header">
-                                <span class="trip-route">Route 10</span>
-                                <span class="trip-status status-on-time">On Time</span>
-                            </div>
-                            <div class="trip-details">
-                                <p><strong>From:</strong> Downtown Terminal</p>
-                                <p><strong>To:</strong> Cornell Campus</p>
-                                <p><strong>Departure:</strong> 8:30 AM</p>
-                                <p><strong>ETA:</strong> 8:45 AM</p>
-                            </div>
-                            <div class="trip-alerts">
-                                <span class="alert-weather">⚠️ Weather Alert: Light snow expected</span>
-                            </div>
-                        </div>
-                        <div class="trip-item">
-                            <div class="trip-header">
-                                <span class="trip-route">Route 13</span>
-                                <span class="trip-status status-delayed">Delayed 5 min</span>
-                            </div>
-                            <div class="trip-details">
-                                <p><strong>From:</strong> Cornell Campus</p>
-                                <p><strong>To:</strong> Collegetown</p>
-                                <p><strong>Departure:</strong> 2:15 PM</p>
-                                <p><strong>ETA:</strong> 2:35 PM</p>
-                            </div>
-                            <div class="trip-alerts">
-                                <span class="alert-delay">⚠️ Delay due to traffic congestion</span>
-                            </div>
-                        </div>
+                        <!-- Trips will be dynamically loaded -->
                     </div>
                 </div>
             </div>
@@ -148,76 +119,8 @@
                 <h3>Real-Time Bus Information</h3>
                 <div class="bus-info-content">
                     <div class="bus-routes-list">
-                        <div class="bus-route-item">
-                            <div class="route-header">
-                                <span class="route-number">Route 10</span>
-                                <span class="route-status status-active">Active</span>
-                            </div>
-                            <div class="route-info">
-                                <p><strong>Direction:</strong> Downtown ↔ Cornell Campus</p>
-                                <p><strong>Frequency:</strong> Every 15 minutes</p>
-                                <p><strong>Buses in Service:</strong> 4</p>
-                                <p><strong>Average Occupancy:</strong> 65%</p>
-                            </div>
-                            <div class="route-buses">
-                                <span class="bus-badge">Bus #101</span>
-                                <span class="bus-badge">Bus #102</span>
-                                <span class="bus-badge">Bus #103</span>
-                                <span class="bus-badge">Bus #104</span>
-                            </div>
-                        </div>
-                        <div class="bus-route-item">
-                            <div class="route-header">
-                                <span class="route-number">Route 11</span>
-                                <span class="route-status status-active">Active</span>
-                            </div>
-                            <div class="route-info">
-                                <p><strong>Direction:</strong> Collegetown ↔ Downtown</p>
-                                <p><strong>Frequency:</strong> Every 20 minutes</p>
-                                <p><strong>Buses in Service:</strong> 3</p>
-                                <p><strong>Average Occupancy:</strong> 45%</p>
-                            </div>
-                            <div class="route-buses">
-                                <span class="bus-badge">Bus #201</span>
-                                <span class="bus-badge">Bus #202</span>
-                                <span class="bus-badge">Bus #203</span>
-                            </div>
-                        </div>
-                        <div class="bus-route-item">
-                            <div class="route-header">
-                                <span class="route-number">Route 13</span>
-                                <span class="route-status status-active">Active</span>
-                            </div>
-                            <div class="route-info">
-                                <p><strong>Direction:</strong> Cornell Campus ↔ Lansing</p>
-                                <p><strong>Frequency:</strong> Every 30 minutes</p>
-                                <p><strong>Buses in Service:</strong> 2</p>
-                                <p><strong>Average Occupancy:</strong> 80%</p>
-                            </div>
-                            <div class="route-buses">
-                                <span class="bus-badge">Bus #301</span>
-                                <span class="bus-badge">Bus #302</span>
-                            </div>
-                        </div>
-                        <div class="bus-route-item">
-                            <div class="route-header">
-                                <span class="route-number">Route 15</span>
-                                <span class="route-status status-delayed">Delayed</span>
-                            </div>
-                            <div class="route-info">
-                                <p><strong>Direction:</strong> Varna ↔ Ithaca</p>
-                                <p><strong>Frequency:</strong> Every 25 minutes</p>
-                                <p><strong>Buses in Service:</strong> 2</p>
-                                <p><strong>Average Occupancy:</strong> 30%</p>
-                            </div>
-                            <div class="route-buses">
-                                <span class="bus-badge">Bus #401</span>
-                                <span class="bus-badge">Bus #402</span>
-                            </div>
-                            <div class="route-alert">
-                                <span class="alert-delay">⚠️ Route experiencing delays due to weather</span>
-                            </div>
-                        </div>
+                        <!-- Routes will be dynamically loaded from GTFS data -->
+                        <div class="loading-message">Loading bus routes...</div>
                     </div>
                 </div>
             </div>

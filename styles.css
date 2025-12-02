@@ -152,19 +152,64 @@ body {
 .route-results {
     margin-top: 20px;
     display: none;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
 }
 
 .route-results.show {
     display: block;
+    max-height: 570px; /* 约3个选项的高度 (180px * 3 + 间距) */
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 8px;
+    margin-right: -8px; /* 补偿padding，保持对齐 */
+}
+
+/* 自定义滚动条样式 - Webkit浏览器 (Chrome, Safari, Edge) */
+.route-results.show::-webkit-scrollbar {
+    width: 10px;
+}
+
+.route-results.show::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 10px;
+    margin: 5px 0;
+}
+
+.route-results.show::-webkit-scrollbar-thumb {
+    background: #3498db;
+    border-radius: 10px;
+    border: 2px solid #f1f1f1;
+}
+
+.route-results.show::-webkit-scrollbar-thumb:hover {
+    background: #2980b9;
+}
+
+/* Firefox滚动条样式 */
+.route-results.show {
+    scrollbar-width: thin;
+    scrollbar-color: #3498db #f1f1f1;
 }
 
 .route-result-item {
     background: #e8f4f8;
     padding: 15px;
-    border-radius: 5px;
+    border-radius: 8px;
     margin-bottom: 10px;
     cursor: pointer;
-    transition: background 0.3s;
+    transition: all 0.3s;
+    min-height: 180px; /* 确保每个选项有固定最小高度，约显示3个 */
+    box-sizing: border-box;
+    flex-shrink: 0; /* 防止压缩 */
+    border: 2px solid transparent;
+}
+
+.route-result-item:hover {
+    background: #d6eaf8;
+    border-color: #3498db;
+    transform: translateX(3px); /* 轻微右移效果 */
 }
 
 .route-result-item:hover {
@@ -179,6 +224,29 @@ body {
 .route-result-item p {
     color: #7f8c8d;
     font-size: 0.9em;
+}
+
+.btn-add-to-trips {
+    background: #27ae60;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 0.9em;
+    font-weight: 600;
+    margin-top: 10px;
+    width: 100%;
+    transition: background 0.3s;
+}
+
+.btn-add-to-trips:hover:not(:disabled) {
+    background: #229954;
+}
+
+.btn-add-to-trips:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
 }
 
 /* Personal Trips */
@@ -207,12 +275,44 @@ body {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 10px;
+    gap: 10px;
+}
+
+.btn-remove-trip {
+    background: #e74c3c;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background 0.3s;
+}
+
+.btn-remove-trip:hover {
+    background: #c0392b;
 }
 
 .trip-route {
     font-weight: 600;
     color: #2c3e50;
     font-size: 1.1em;
+}
+
+.btn-remove-trip {
+    background: #e74c3c;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background 0.3s;
+    flex-shrink: 0;
+}
+
+.btn-remove-trip:hover {
+    background: #c0392b;
 }
 
 .trip-status {

@@ -80,6 +80,20 @@ class TransitAPI {
         return this.request(API_CONFIG.endpoints.busLocations);
     }
 
+    // Get real-time bus data from TCAT API
+    async getRealtimeBusData() {
+        try {
+            const response = await fetch(REALTIME_API_URL);
+            if (!response.ok) {
+                throw new Error(`Failed to fetch real-time data: ${response.status}`);
+            }
+            return await response.json();
+        } catch (error) {
+            console.error('Error fetching real-time bus data:', error);
+            return [];
+        }
+    }
+
     // Plan a trip
     async planTrip(origin, destination) {
         return this.request(API_CONFIG.endpoints.planTrip, {
@@ -123,53 +137,17 @@ let routeLayers = [];
 // TCAT Service Area Coordinates (Ithaca, NY)
 const ITHACA_CENTER = [42.4440, -76.5019];
 
-// Sample bus routes data (replace with API data)
-const sampleRoutes = [
-    {
-        id: '10',
-        name: 'Route 10',
-        color: '#3498db',
-        coordinates: [
-            [42.4440, -76.5019],
-            [42.4500, -76.4950],
-            [42.4550, -76.4900],
-            [42.4600, -76.4850]
-        ]
-    },
-    {
-        id: '11',
-        name: 'Route 11',
-        color: '#e74c3c',
-        coordinates: [
-            [42.4440, -76.5019],
-            [42.4400, -76.5100],
-            [42.4350, -76.5150],
-            [42.4300, -76.5200]
-        ]
-    },
-    {
-        id: '13',
-        name: 'Route 13',
-        color: '#27ae60',
-        coordinates: [
-            [42.4440, -76.5019],
-            [42.4480, -76.5000],
-            [42.4520, -76.4980],
-            [42.4560, -76.4960]
-        ]
-    },
-    {
-        id: '15',
-        name: 'Route 15',
-        color: '#f39c12',
-        coordinates: [
-            [42.4440, -76.5019],
-            [42.4420, -76.5050],
-            [42.4400, -76.5080],
-            [42.4380, -76.5110]
-        ]
-    }
-];
+// GTFS routes data (loaded from routes-data.json)
+let gtfsRoutes = [];
+let routesDataLoaded = false;
+
+// My Trips management
+let myTrips = []; // Array of {routeId, routeName, origin, destination, originStop, destStop, addedAt}
+
+// Real-time bus data
+const REALTIME_API_URL = 'https://realtimetcatbus.availtec.com/InfoPoint/rest/Vehicles/GetAllVehicles';
+let realtimeBusData = [];
+let realtimeUpdateInterval = null;
 
 // Sample bus locations (replace with real-time API data)
 const sampleBusLocations = [
@@ -199,17 +177,35 @@ function initMap() {
 
 // Add bus routes to map
 function addRoutesToMap() {
-    sampleRoutes.forEach(route => {
-        const polyline = L.polyline(route.coordinates, {
+    if (gtfsRoutes.length === 0) {
+        console.log('No routes data available yet');
+        return;
+    }
+
+    gtfsRoutes.forEach(route => {
+        if (!route.stops || route.stops.length === 0) {
+            return;
+        }
+
+        // Create coordinates from stops
+        const coordinates = route.stops.map(stop => [stop.lat, stop.lng]);
+        
+        const polyline = L.polyline(coordinates, {
             color: route.color,
             weight: 4,
             opacity: 0.7
         }).addTo(map);
 
         // Add popup with route info
+        const stopCount = route.stops.length;
+        const firstStop = route.stops[0]?.name || 'Unknown';
+        const lastStop = route.stops[route.stops.length - 1]?.name || 'Unknown';
+        
         polyline.bindPopup(`
-            <strong>${route.name}</strong><br>
-            Click to view schedule and real-time updates
+            <strong>Route ${route.shortName}</strong><br>
+            ${route.longName || ''}<br>
+            ${firstStop} ↔ ${lastStop}<br>
+            ${stopCount} stops
         `);
 
         routeLayers.push(polyline);
@@ -249,6 +245,32 @@ function addBusMarkers() {
     });
 }
 
+// Helper function to find routes that pass through a location
+function findRoutesForLocation(locationName, gtfsRoutes) {
+    if (!locationName || !gtfsRoutes || gtfsRoutes.length === 0) {
+        return [];
+    }
+    
+    const locationLower = locationName.toLowerCase();
+    const matchingRoutes = [];
+    
+    gtfsRoutes.forEach(route => {
+        const matchingStops = route.stops.filter(stop => 
+            stop.name.toLowerCase().includes(locationLower) ||
+            locationLower.includes(stop.name.toLowerCase().split(' ')[0])
+        );
+        
+        if (matchingStops.length > 0) {
+            matchingRoutes.push({
+                route: route,
+                matchingStops: matchingStops
+            });
+        }
+    });
+    
+    return matchingRoutes;
+}
+
 // Trip Planning Form Handler
 document.getElementById('tripForm').addEventListener('submit', async function(e) {
     e.preventDefault();
@@ -262,59 +284,131 @@ document.getElementById('tripForm').addEventListener('submit', async function(e)
         return;
     }
     
-    try {
-        // Call API to get alternative routes
-        const routes = await transitAPI.getAlternativeRoutes(origin, destination);
-        
-        // Display results
-        resultsDiv.innerHTML = '';
-        routes.alternatives.forEach((route, index) => {
-            const routeDiv = document.createElement('div');
-            routeDiv.className = 'route-result-item';
-            routeDiv.innerHTML = `
-                <h4>Route Option ${index + 1}</h4>
-                <p><strong>Route:</strong> ${route.routeId}</p>
-                <p><strong>Duration:</strong> ${route.duration} minutes</p>
-                <p><strong>Transfers:</strong> ${route.transfers}</p>
-                <p><strong>Crowding Level:</strong> ${route.crowdingLevel}</p>
-            `;
-            routeDiv.addEventListener('click', function() {
-                // Navigate to bus information page with route details
-                window.location.href = `bus-info.html?routeId=${route.routeId}&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
-            });
-            resultsDiv.appendChild(routeDiv);
-        });
-        
-        resultsDiv.classList.add('show');
-    } catch (error) {
-        // Fallback to sample data if API is not available
-        console.log('Using sample data (API not available)');
-        const sampleRoutes = [
-            { routeId: '10', duration: 15, transfers: 0, crowdingLevel: 'moderate' },
-            { routeId: '11', duration: 20, transfers: 1, crowdingLevel: 'low' },
-            { routeId: '13', duration: 18, transfers: 0, crowdingLevel: 'high' }
-        ];
-        
-        resultsDiv.innerHTML = '';
-        sampleRoutes.forEach((route, index) => {
-            const routeDiv = document.createElement('div');
-            routeDiv.className = 'route-result-item';
-            routeDiv.innerHTML = `
-                <h4>Route Option ${index + 1}</h4>
-                <p><strong>Route:</strong> ${route.routeId}</p>
-                <p><strong>Duration:</strong> ${route.duration} minutes</p>
-                <p><strong>Transfers:</strong> ${route.transfers}</p>
-                <p><strong>Crowding Level:</strong> ${route.crowdingLevel}</p>
-            `;
-            routeDiv.addEventListener('click', function() {
-                // Navigate to bus information page
-                window.location.href = `bus-info.html?routeId=${route.routeId}&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
-            });
-            resultsDiv.appendChild(routeDiv);
-        });
-        
-        resultsDiv.classList.add('show');
+    // Wait for GTFS data to load if not already loaded
+    if (!routesDataLoaded || gtfsRoutes.length === 0) {
+        await loadGTFSRoutes();
     }
+    
+    // Find routes that pass through origin and destination
+    const originRoutes = findRoutesForLocation(origin, gtfsRoutes);
+    const destRoutes = findRoutesForLocation(destination, gtfsRoutes);
+    
+    // Find routes that serve both origin and destination
+    const directRoutes = [];
+    const transferRoutes = [];
+    
+    originRoutes.forEach(originRouteData => {
+        const routeId = originRouteData.route.id;
+        const destRouteData = destRoutes.find(dr => dr.route.id === routeId);
+        
+        if (destRouteData) {
+            // Direct route found
+            const route = originRouteData.route;
+            const originStop = originRouteData.matchingStops[0];
+            const destStop = destRouteData.matchingStops[0];
+            
+            // Calculate approximate duration based on stops
+            const originIndex = route.stops.findIndex(s => s.id === originStop.id);
+            const destIndex = route.stops.findIndex(s => s.id === destStop.id);
+            const stopDiff = Math.abs(destIndex - originIndex);
+            const estimatedDuration = Math.max(10, stopDiff * 2); // ~2 minutes per stop
+            
+            directRoutes.push({
+                routeId: route.shortName,
+                routeName: route.longName || `Route ${route.shortName}`,
+                duration: estimatedDuration,
+                transfers: 0,
+                crowdingLevel: stopDiff > 15 ? 'high' : stopDiff > 8 ? 'moderate' : 'low',
+                route: route,
+                originStop: originStop,
+                destStop: destStop
+            });
+        }
+    });
+    
+    // If no direct routes, find transfer options
+    if (directRoutes.length === 0) {
+        originRoutes.forEach(originRouteData => {
+            destRoutes.forEach(destRouteData => {
+                if (originRouteData.route.id !== destRouteData.route.id) {
+                    transferRoutes.push({
+                        routeId: `${originRouteData.route.shortName} → ${destRouteData.route.shortName}`,
+                        routeName: `Transfer: ${originRouteData.route.shortName} to ${destRouteData.route.shortName}`,
+                        duration: 30, // Estimated with transfer
+                        transfers: 1,
+                        crowdingLevel: 'moderate',
+                        routes: [originRouteData.route, destRouteData.route]
+                    });
+                }
+            });
+        });
+    }
+    
+    // Combine and sort results
+    const allRoutes = [...directRoutes, ...transferRoutes.slice(0, 3)]
+        .sort((a, b) => a.duration - b.duration);
+    
+    // Display results
+    resultsDiv.innerHTML = '';
+    
+    if (allRoutes.length === 0) {
+        resultsDiv.innerHTML = '<p>No routes found. Please try different location names or check the available stops on the map.</p>';
+        resultsDiv.classList.add('show');
+        return;
+    }
+    
+    allRoutes.forEach((routeOption, index) => {
+            const routeDiv = document.createElement('div');
+            routeDiv.className = 'route-result-item';
+        
+        // Check if this route is already in My Trips
+        const routeId = routeOption.routeId.split(' → ')[0];
+        const isInMyTrips = myTrips.some(trip => trip.routeId === routeId && 
+            trip.origin === origin && trip.destination === destination);
+        
+            routeDiv.innerHTML = `
+                <h4>Route Option ${index + 1}</h4>
+            <p><strong>Route:</strong> ${routeOption.routeId}</p>
+            <p><strong>Route Name:</strong> ${routeOption.routeName}</p>
+            <p><strong>Estimated Duration:</strong> ${routeOption.duration} minutes</p>
+            <p><strong>Transfers:</strong> ${routeOption.transfers}</p>
+            <p><strong>Crowding Level:</strong> ${routeOption.crowdingLevel}</p>
+            ${routeOption.originStop ? `<p><strong>From:</strong> ${routeOption.originStop.name}</p>` : ''}
+            ${routeOption.destStop ? `<p><strong>To:</strong> ${routeOption.destStop.name}</p>` : ''}
+            <button class="btn-add-to-trips" data-route-id="${routeId}" 
+                    data-route-name="${routeOption.routeName}" 
+                    data-origin="${origin}" 
+                    data-destination="${destination}"
+                    ${isInMyTrips ? 'disabled style="opacity: 0.5;"' : ''}>
+                ${isInMyTrips ? '✓ Already in My Trips' : '+ Add to My Trips'}
+            </button>
+        `;
+        
+        // Add click handler for the button
+        const addButton = routeDiv.querySelector('.btn-add-to-trips');
+        if (addButton && !isInMyTrips) {
+            addButton.addEventListener('click', function(e) {
+                e.stopPropagation();
+                addToMyTrips({
+                    routeId: routeId,
+                    routeName: routeOption.routeName,
+                    origin: origin,
+                    destination: destination,
+                    originStop: routeOption.originStop,
+                    destStop: routeOption.destStop,
+                    route: routeOption.route
+                });
+                // Update button state
+                addButton.disabled = true;
+                addButton.style.opacity = '0.5';
+                addButton.textContent = '✓ Added to My Trips';
+            });
+        }
+        
+            resultsDiv.appendChild(routeDiv);
+        });
+        
+        resultsDiv.classList.add('show');
 });
 
 // Feedback Form Handler
@@ -363,33 +457,444 @@ async function loadWeather() {
     }
 }
 
+// Update real-time bus data
+async function updateRealtimeBusData() {
+    try {
+        const data = await transitAPI.getRealtimeBusData();
+        realtimeBusData = data || [];
+        console.log(`Updated real-time data: ${realtimeBusData.length} buses`);
+        
+        // Update displays
+        updateMyTripsDisplay();
+        updateBusInformationPanel();
+        updateMapWithMyTrips();
+    } catch (error) {
+        console.error('Error updating real-time bus data:', error);
+    }
+}
+
+// Update map with My Trips routes and real-time bus positions
+function updateMapWithMyTrips() {
+    if (!map) return;
+    
+    // Clear existing route layers and bus markers
+    routeLayers.forEach(layer => map.removeLayer(layer));
+    routeLayers = [];
+    busMarkers.forEach(marker => map.removeLayer(marker));
+    busMarkers = [];
+    
+    if (myTrips.length === 0) {
+        // If no trips, show all routes
+        addRoutesToMap();
+        return;
+    }
+    
+    // Get unique route IDs from My Trips
+    const myTripRouteIds = [...new Set(myTrips.map(trip => trip.routeId))];
+    
+    // Add routes from My Trips
+    gtfsRoutes.forEach(route => {
+        if (myTripRouteIds.includes(route.shortName)) {
+            if (route.stops && route.stops.length > 0) {
+                const coordinates = route.stops.map(stop => [stop.lat, stop.lng]);
+                const polyline = L.polyline(coordinates, {
+                    color: route.color || '#3498db',
+                    weight: 4,
+                    opacity: 0.7
+                }).addTo(map);
+                
+                const firstStop = route.stops[0]?.name || 'Unknown';
+                const lastStop = route.stops[route.stops.length - 1]?.name || 'Unknown';
+                
+                polyline.bindPopup(`
+                    <strong>Route ${route.shortName}</strong><br>
+                    ${firstStop} ↔ ${lastStop}
+                `);
+                
+                routeLayers.push(polyline);
+            }
+        }
+    });
+    
+    // Add real-time bus markers for My Trips routes
+    myTripRouteIds.forEach(routeId => {
+        const routeBuses = realtimeBusData.filter(bus => 
+            bus.RouteId && parseInt(bus.RouteId) === parseInt(routeId)
+        );
+        
+        routeBuses.forEach(bus => {
+            if (bus.Latitude && bus.Longitude) {
+                // Determine marker color based on status
+                let markerColor = '#27ae60'; // Green for on time
+                if (bus.DisplayStatus === 'Late') {
+                    markerColor = '#e74c3c'; // Red for late
+                } else if (bus.OpStatus === 'TRIP START') {
+                    markerColor = '#3498db'; // Blue for starting
+                }
+                
+                const busIcon = L.divIcon({
+                    className: 'bus-marker',
+                    html: `<div style="background-color: ${markerColor}; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                });
+                
+                const marker = L.marker([bus.Latitude, bus.Longitude], { icon: busIcon }).addTo(map);
+                
+                const occupancy = bus.OccupancyStatusReportLabel || 'Unknown';
+                const status = bus.DisplayStatus || bus.OpStatus || 'Active';
+                const deviation = bus.Deviation ? `${bus.Deviation} min` : '';
+                
+                marker.bindPopup(`
+                    <strong>Route ${routeId} - Bus ${bus.Name || bus.VehicleId}</strong><br>
+                    Status: ${status} ${deviation}<br>
+                    Occupancy: ${occupancy}<br>
+                    Speed: ${bus.Speed || 0} mph<br>
+                    Last Stop: ${bus.LastStop || 'Unknown'}
+                `);
+                
+                busMarkers.push(marker);
+            }
+        });
+    });
+}
+
 // Update bus locations in real-time (polling)
 function updateBusLocations() {
-    transitAPI.getBusLocations()
-        .then(locations => {
-            console.log('Updated bus locations:', locations);
-            // Update markers on map with real data
-            // addBusMarkers(locations);
-        })
-        .catch(error => {
-            console.log('Using sample bus location data');
+    updateRealtimeBusData();
+}
+
+// Load GTFS routes data
+async function loadGTFSRoutes() {
+    const busRoutesList = document.querySelector('.bus-routes-list');
+    if (busRoutesList) {
+        busRoutesList.innerHTML = '<div class="loading-message">Loading bus routes from GTFS data...</div>';
+    }
+    
+    try {
+        console.log('Loading GTFS routes data...');
+        const response = await fetch('routes-data.json');
+        if (!response.ok) {
+            throw new Error(`Failed to load routes data: ${response.status} ${response.statusText}`);
+        }
+        const data = await response.json();
+        console.log('GTFS data loaded:', data);
+        
+        if (data.success && data.routes && data.routes.length > 0) {
+            gtfsRoutes = data.routes;
+            routesDataLoaded = true;
+            console.log(`✅ Loaded ${gtfsRoutes.length} routes from GTFS data`);
+            console.log('Route numbers:', gtfsRoutes.map(r => r.shortName).join(', '));
+            
+            // Update map with real routes
+            if (map) {
+                // Clear existing routes
+                routeLayers.forEach(layer => map.removeLayer(layer));
+                routeLayers = [];
+                addRoutesToMap();
+            }
+            
+            // Update bus information panel
+            updateBusInformationPanel();
+        } else {
+            throw new Error('Invalid data format or empty routes');
+        }
+    } catch (error) {
+        console.error('❌ Error loading GTFS routes:', error);
+        if (busRoutesList) {
+            busRoutesList.innerHTML = `
+                <div class="error-message" style="padding: 20px; color: #e74c3c;">
+                    <strong>Error loading bus routes:</strong><br>
+                    ${error.message}<br>
+                    <small>Please refresh the page or check the browser console for details.</small>
+                </div>
+            `;
+        }
+    }
+}
+
+// Add trip to My Trips
+function addToMyTrips(tripData) {
+    // Check if already exists
+    const exists = myTrips.some(trip => 
+        trip.routeId === tripData.routeId && 
+        trip.origin === tripData.origin && 
+        trip.destination === tripData.destination
+    );
+    
+    if (!exists) {
+        myTrips.push({
+            routeId: tripData.routeId,
+            routeName: tripData.routeName,
+            origin: tripData.origin,
+            destination: tripData.destination,
+            originStop: tripData.originStop,
+            destStop: tripData.destStop,
+            route: tripData.route,
+            addedAt: new Date().toISOString()
         });
+        
+        // Save to localStorage
+        localStorage.setItem('myTrips', JSON.stringify(myTrips));
+        
+        // Update displays
+        updateMyTripsDisplay();
+        updateBusInformationPanel();
+        updateMapWithMyTrips();
+        
+        console.log('Trip added to My Trips:', tripData.routeId);
+    }
+}
+
+// Remove trip from My Trips
+function removeFromMyTrips(routeId, origin, destination) {
+    myTrips = myTrips.filter(trip => 
+        !(trip.routeId === routeId && trip.origin === origin && trip.destination === destination)
+    );
+    
+    // Save to localStorage
+    localStorage.setItem('myTrips', JSON.stringify(myTrips));
+    
+    // Update displays
+    updateMyTripsDisplay();
+    updateBusInformationPanel();
+    updateMapWithMyTrips();
+    
+    console.log('Trip removed from My Trips:', routeId);
+}
+
+// Load My Trips from localStorage
+function loadMyTrips() {
+    const saved = localStorage.getItem('myTrips');
+    if (saved) {
+        try {
+            myTrips = JSON.parse(saved);
+            updateMyTripsDisplay();
+            updateBusInformationPanel();
+            updateMapWithMyTrips();
+        } catch (e) {
+            console.error('Error loading My Trips:', e);
+            myTrips = [];
+        }
+    }
+}
+
+// Update My Trips display
+function updateMyTripsDisplay() {
+    const personalTripsDiv = document.getElementById('personalTrips');
+    if (!personalTripsDiv) return;
+    
+    personalTripsDiv.innerHTML = '';
+    
+    if (myTrips.length === 0) {
+        personalTripsDiv.innerHTML = '<p style="color: #7f8c8d; text-align: center; padding: 20px;">No trips added yet. Add routes from Trip Planning above.</p>';
+        return;
+    }
+    
+    myTrips.forEach((trip, index) => {
+        const tripItem = document.createElement('div');
+        tripItem.className = 'trip-item';
+        
+        // Get real-time status for this route
+        const routeRealtimeData = realtimeBusData.filter(bus => 
+            bus.RouteId && parseInt(bus.RouteId) === parseInt(trip.routeId)
+        );
+        
+        let status = 'On Time';
+        let statusClass = 'status-on-time';
+        let alert = '';
+        
+        if (routeRealtimeData.length > 0) {
+            const lateBuses = routeRealtimeData.filter(bus => bus.DisplayStatus === 'Late');
+            if (lateBuses.length > 0) {
+                const maxDeviation = Math.max(...lateBuses.map(bus => bus.Deviation || 0));
+                status = `Delayed ${maxDeviation} min`;
+                statusClass = 'status-delayed';
+                alert = `<span class="alert-delay">⚠️ Delay detected on this route</span>`;
+            }
+        }
+        
+        tripItem.innerHTML = `
+            <div class="trip-header">
+                <span class="trip-route">Route ${trip.routeId}</span>
+                <span class="trip-status ${statusClass}">${status}</span>
+                <button class="btn-remove-trip" data-index="${index}" title="Remove from My Trips">
+                    🗑️
+                </button>
+            </div>
+            <div class="trip-details">
+                <p><strong>From:</strong> ${trip.originStop?.name || trip.origin}</p>
+                <p><strong>To:</strong> ${trip.destStop?.name || trip.destination}</p>
+                <p><strong>Route Name:</strong> ${trip.routeName}</p>
+            </div>
+            ${alert ? `<div class="trip-alerts">${alert}</div>` : ''}
+        `;
+        
+        // Add remove button handler
+        const removeBtn = tripItem.querySelector('.btn-remove-trip');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                removeFromMyTrips(trip.routeId, trip.origin, trip.destination);
+            });
+        }
+        
+        personalTripsDiv.appendChild(tripItem);
+    });
+}
+
+// Update Bus Information Panel to show only My Trips routes
+function updateBusInformationPanel() {
+    const busRoutesList = document.querySelector('.bus-routes-list');
+    if (!busRoutesList) {
+        console.error('❌ bus-routes-list element not found');
+        return;
+    }
+    
+    if (gtfsRoutes.length === 0) {
+        console.error('❌ No GTFS routes data available');
+        busRoutesList.innerHTML = '<div class="error-message">No route data available</div>';
+        return;
+    }
+
+    // Clear existing content
+    busRoutesList.innerHTML = '';
+
+    // If no trips in My Trips, show message
+    if (myTrips.length === 0) {
+        busRoutesList.innerHTML = '<div style="padding: 20px; text-align: center; color: #7f8c8d;">Add routes from Trip Planning to see real-time information here.</div>';
+        return;
+    }
+
+    // Get unique route IDs from My Trips
+    const myTripRouteIds = [...new Set(myTrips.map(trip => trip.routeId))];
+    
+    // Filter routes to show only those in My Trips
+    const routesToShow = gtfsRoutes.filter(route => 
+        myTripRouteIds.includes(route.shortName)
+    ).sort((a, b) => {
+        const numA = parseInt(a.shortName) || 999;
+        const numB = parseInt(b.shortName) || 999;
+        return numA - numB;
+    });
+
+    console.log(`Updating bus information panel with ${routesToShow.length} routes from My Trips`);
+    
+    routesToShow.forEach(route => {
+        // Get real-time data for this route
+        const routeRealtimeData = realtimeBusData.filter(bus => 
+            bus.RouteId && parseInt(bus.RouteId) === parseInt(route.shortName)
+        );
+        
+        // Calculate active buses count
+        const activeBuses = routeRealtimeData.length;
+        const routeItem = document.createElement('div');
+        routeItem.className = 'bus-route-item';
+        
+        // Get route direction from first and last stops
+        const firstStop = route.stops[0]?.name || 'Unknown';
+        const lastStop = route.stops[route.stops.length - 1]?.name || 'Unknown';
+        const stopCount = route.stops.length;
+        const tripCount = route.tripCount || route.trips?.length || 0;
+        
+        // Helper function to format time
+        function formatTime(timeStr) {
+            if (!timeStr) return '';
+            const [hours, minutes] = timeStr.split(':');
+            let hour24 = parseInt(hours);
+            const mins = minutes || '00';
+            
+            // Handle 24:xx:xx format (next day)
+            if (hour24 >= 24) {
+                hour24 = hour24 - 24;
+            }
+            
+            if (hour24 === 0) {
+                return `12:${mins} AM`;
+            } else if (hour24 < 12) {
+                return `${hour24}:${mins} AM`;
+            } else if (hour24 === 12) {
+                return `12:${mins} PM`;
+            } else {
+                return `${hour24 - 12}:${mins} PM`;
+            }
+        }
+        
+        // Get time information from route data (optimized structure)
+        let firstTripTime = '';
+        let lastTripTime = '';
+        if (route.firstTripTime) {
+            firstTripTime = formatTime(route.firstTripTime);
+        }
+        if (route.lastTripTime) {
+            lastTripTime = formatTime(route.lastTripTime);
+        }
+        
+        // Generate bus badges from real-time data
+        let busBadges = '';
+        if (routeRealtimeData.length > 0) {
+            busBadges = routeRealtimeData.slice(0, 6).map(bus => {
+                const status = bus.DisplayStatus || 'Active';
+                const occupancy = bus.OccupancyStatusReportLabel || 'Unknown';
+                return `<span class="bus-badge" title="Vehicle ${bus.Name || bus.VehicleId}: ${status}, ${occupancy}">${route.shortName}-${bus.Name || bus.VehicleId}</span>`;
+            }).join(' ');
+        } else {
+            const fallbackBusCount = Math.max(1, Math.min(6, Math.ceil(tripCount / 50)));
+            busBadges = Array.from({ length: fallbackBusCount }, (_, i) => 
+                `<span class="bus-badge">${route.shortName}-${String(i + 1).padStart(2, '0')}</span>`
+            ).join(' ');
+        }
+        
+        // Get status from real-time data
+        const hasLateBuses = routeRealtimeData.some(bus => bus.DisplayStatus === 'Late');
+        const statusText = hasLateBuses ? 'Some Delays' : 'Active';
+        const statusClass = hasLateBuses ? 'status-delayed' : 'status-active';
+        
+        routeItem.innerHTML = `
+            <div class="route-header">
+                <span class="route-number">Route ${route.shortName}</span>
+                <span class="route-status ${statusClass}">${statusText}</span>
+            </div>
+            <div class="route-info">
+                <p><strong>Direction:</strong> ${firstStop} ↔ ${lastStop}</p>
+                <p><strong>Total Stops:</strong> ${stopCount}</p>
+                <p><strong>Active Buses:</strong> ${activeBuses}</p>
+                ${firstTripTime ? `<p><strong>First Trip:</strong> ${firstTripTime}</p>` : ''}
+                ${lastTripTime ? `<p><strong>Last Trip:</strong> ${lastTripTime}</p>` : ''}
+                ${route.longName ? `<p><strong>Route Name:</strong> ${route.longName}</p>` : ''}
+            </div>
+            <div class="route-buses">
+                ${busBadges}
+            </div>
+        `;
+        
+        busRoutesList.appendChild(routeItem);
+    });
+    
+    console.log('✅ Bus information panel updated successfully');
 }
 
 // Initialize when page loads
 document.addEventListener('DOMContentLoaded', function() {
     initMap();
     
-    // Load personal trips
-    loadPersonalTrips();
+    // Load My Trips from localStorage
+    loadMyTrips();
+    
+    // Load GTFS routes data
+    loadGTFSRoutes();
     
     // Load weather information
     loadWeather();
     
-    // Update bus locations every 30 seconds
-    setInterval(updateBusLocations, 30000);
+    // Initial real-time data update
+    updateRealtimeBusData();
+    
+    // Update real-time bus data every 30 seconds
+    realtimeUpdateInterval = setInterval(updateRealtimeBusData, 30000);
     
     console.log('Transit API endpoints available at:', API_CONFIG.baseURL);
+    console.log('Real-time data will update every 30 seconds');
 });
 
 // Export API for use in other scripts if needed

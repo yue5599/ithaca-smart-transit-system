@@ -1,0 +1,21 @@
+{
+  "name": "ithaca-transit-api",
+  "version": "1.0.0",
+  "description": "Backend API for Ithaca Transit System with GTFS data",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "csv-parse": "^5.5.0",
+    "node-fetch": "^2.7.0",
+    "adm-zip": "^0.5.10"
+  },
+  "keywords": ["transit", "gtfs", "api"],
+  "author": "",
+  "license": "MIT"
+}
+

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GTFS Data Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 8px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+    </style>
+</head>
+<body>
+    <h1>GTFS Data Loading Test</h1>
+    <div id="status"></div>
+    <div id="routes-info"></div>
+    
+    <script>
+        async function testDataLoading() {
+            const statusDiv = document.getElementById('status');
+            const infoDiv = document.getElementById('routes-info');
+            
+            statusDiv.innerHTML = '<div class="status info">Testing data loading...</div>';
+            
+            try {
+                const response = await fetch('routes-data.json');
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.success && data.routes) {
+                    statusDiv.innerHTML = `
+                        <div class="status success">
+                            ✅ Data loaded successfully!<br>
+                            Total routes: ${data.routes.length}<br>
+                            Route numbers: ${data.routes.map(r => r.shortName).join(', ')}
+                        </div>
+                    `;
+                    
+                    // Display routes table
+                    let tableHTML = '<h2>All Routes</h2><table><thead><tr><th>Route #</th><th>Name</th><th>Stops</th><th>First Stop</th><th>Last Stop</th></tr></thead><tbody>';
+                    
+                    const sortedRoutes = [...data.routes].sort((a, b) => {
+                        const numA = parseInt(a.shortName) || 999;
+                        const numB = parseInt(b.shortName) || 999;
+                        return numA - numB;
+                    });
+                    
+                    sortedRoutes.forEach(route => {
+                        const firstStop = route.stops[0]?.name || 'N/A';
+                        const lastStop = route.stops[route.stops.length - 1]?.name || 'N/A';
+                        tableHTML += `
+                            <tr>
+                                <td><strong>${route.shortName}</strong></td>
+                                <td>${route.longName || 'N/A'}</td>
+                                <td>${route.stops.length}</td>
+                                <td>${firstStop}</td>
+                                <td>${lastStop}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    tableHTML += '</tbody></table>';
+                    infoDiv.innerHTML = tableHTML;
+                } else {
+                    throw new Error('Invalid data format');
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `
+                    <div class="status error">
+                        ❌ Error loading data: ${error.message}<br>
+                        <small>Make sure routes-data.json exists in the same directory</small>
+                    </div>
+                `;
+            }
+        }
+        
+        // Run test on page load
+        testDataLoading();
+    </script>
+</body>
+</html>
+

@@ -2,6 +2,8 @@
 
 A web application for optimizing public transit in Ithaca, NY (TCAT system).
 
+**GitHub Repository:** [https://github.com/yue5599/ithaca-smart-transit-system](https://github.com/yue5599/ithaca-smart-transit-system)
+
 ## Features
 
 - Interactive map showing bus routes and real-time locations
@@ -14,6 +16,14 @@ A web application for optimizing public transit in Ithaca, NY (TCAT system).
 ## Quick Start
 
 Simply open `index.html` in your web browser.
+
+**Note**: The website now uses real GTFS data from TCAT. The data is processed and stored in `routes-data.json`. To update the data, run:
+
+```bash
+python3 process_gtfs.py
+```
+
+See `GTFS_INTEGRATION.md` for detailed information about GTFS data integration.
 
 ## Deployment
 
